@@ -1,0 +1,450 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Security & Schema Helpers ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'c40507562@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotLockId(id) {
+      return id is string && id.size() == 16 && id.matches('^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeSlot(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ---- Entity Validation Blueprints (called on both create and update) ----
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 3, 160) &&
+        data.role in ['owner', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStudioConfig(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'policy', 'address', 'cityShort', 'mapsUrl',
+          'whatsappDisplay', 'whatsappNumber', 'instagramHandle', 'instagramUrl',
+          'tiktokHandle', 'tiktokUrl', 'dpPercent', 'bankInfo', 'bankAccountNumber',
+          'bankAccountHolder', 'bookingNote', 'operatingHours', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'policy', 'address', 'cityShort', 'mapsUrl',
+          'whatsappDisplay', 'whatsappNumber', 'instagramHandle', 'instagramUrl',
+          'tiktokHandle', 'tiktokUrl', 'dpPercent', 'bankInfo', 'bankAccountNumber',
+          'bankAccountHolder', 'bookingNote', 'operatingHours', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 2, 80) &&
+        isValidString(data.category, 2, 60) &&
+        isValidString(data.policy, 2, 60) &&
+        isValidString(data.address, 2, 240) &&
+        isValidString(data.cityShort, 2, 80) &&
+        isValidString(data.mapsUrl, 8, 500) &&
+        isValidString(data.whatsappDisplay, 6, 30) &&
+        isValidString(data.whatsappNumber, 8, 20) &&
+        data.whatsappNumber.matches('^[0-9]{8,20}$') &&
+        isValidString(data.instagramHandle, 1, 60) &&
+        isValidString(data.instagramUrl, 8, 300) &&
+        isValidString(data.tiktokHandle, 1, 60) &&
+        isValidString(data.tiktokUrl, 8, 300) &&
+        data.dpPercent is int && data.dpPercent >= 10 && data.dpPercent <= 90 &&
+        isValidString(data.bankInfo, 1, 100) &&
+        isValidString(data.bankAccountNumber, 1, 80) &&
+        isValidString(data.bankAccountHolder, 1, 80) &&
+        isValidString(data.bookingNote, 0, 400) &&
+        data.operatingHours is list &&
+        data.operatingHours.size() == 7 &&
+        data.operatingHours[0] is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudioService(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'description', 'durationHours',
+          'price', 'capacity', 'includes', 'imageUrl', 'active', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'description', 'durationHours',
+          'price', 'capacity', 'includes', 'imageUrl', 'accentLabel', 'active', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidString(data.name, 2, 100) &&
+        isValidString(data.category, 2, 60) &&
+        isValidString(data.description, 2, 500) &&
+        (data.durationHours is int || data.durationHours is float) &&
+        data.durationHours >= 0.5 && data.durationHours <= 12 &&
+        (data.price is int || data.price is float) &&
+        data.price >= 0 && data.price <= 50000000 &&
+        isValidString(data.capacity, 1, 60) &&
+        data.includes is list && data.includes.size() <= 12 &&
+        (data.includes.size() == 0 || isValidString(data.includes[0], 1, 120)) &&
+        isValidString(data.imageUrl, 1, 600) &&
+        (!('accentLabel' in data) || isValidString(data.accentLabel, 0, 40)) &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'serviceId', 'caption', 'imageUrl', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'category', 'serviceId', 'caption', 'imageUrl', 'sourceLabel', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidString(data.title, 2, 100) &&
+        isValidString(data.category, 1, 60) &&
+        isValidId(data.serviceId) &&
+        isValidString(data.caption, 0, 300) &&
+        isValidString(data.imageUrl, 1, 450000) &&
+        (!('sourceLabel' in data) || isValidString(data.sourceLabel, 0, 80)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomerReview(data) {
+      return data.keys().hasAll(['id', 'customerName', 'role', 'serviceName', 'rating', 'comment', 'date', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'customerName', 'role', 'serviceName', 'rating', 'comment', 'date', 'reply', 'replyDate', 'source', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidString(data.customerName, 2, 80) &&
+        isValidString(data.role, 1, 80) &&
+        isValidString(data.serviceName, 1, 100) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        isValidString(data.comment, 2, 600) &&
+        isValidDateKey(data.date) &&
+        (!('reply' in data) || isValidString(data.reply, 0, 600)) &&
+        (!('replyDate' in data) || isValidString(data.replyDate, 0, 20)) &&
+        (!('source' in data) || data.source in ['Google Maps', 'Studio']) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSlotLock(data) {
+      return data.keys().hasAll(['date', 'timeSlot', 'bookingId', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['date', 'timeSlot', 'bookingId', 'active', 'createdAt', 'updatedAt']) &&
+        isValidDateKey(data.date) &&
+        isValidTimeSlot(data.timeSlot) &&
+        isValidId(data.bookingId) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'slotLockId', 'code', 'serviceId', 'serviceName',
+          'customerName', 'customerPhone', 'customerEmail', 'date', 'timeSlot',
+          'durationHours', 'guests', 'addOnIds', 'addOnTotal', 'basePrice',
+          'totalPrice', 'paidAmount', 'paymentPlan', 'paymentMethod',
+          'paymentStatus', 'status', 'source', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'slotLockId', 'code', 'serviceId', 'serviceName',
+          'customerName', 'customerPhone', 'customerEmail', 'date', 'timeSlot',
+          'durationHours', 'guests', 'addOnIds', 'addOnTotal', 'basePrice',
+          'totalPrice', 'paidAmount', 'paymentPlan', 'paymentMethod',
+          'paymentStatus', 'status', 'source', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidSlotLockId(data.slotLockId) &&
+        isValidId(data.code) &&
+        isValidId(data.serviceId) &&
+        isValidString(data.serviceName, 2, 100) &&
+        isValidString(data.customerName, 3, 100) &&
+        isValidString(data.customerPhone, 8, 24) &&
+        isValidString(data.customerEmail, 0, 160) &&
+        isValidDateKey(data.date) &&
+        isValidTimeSlot(data.timeSlot) &&
+        (data.durationHours is int || data.durationHours is float) &&
+        data.durationHours >= 0.5 && data.durationHours <= 12 &&
+        data.guests is int && data.guests >= 1 && data.guests <= 30 &&
+        data.addOnIds is list && data.addOnIds.size() <= 10 &&
+        (data.addOnIds.size() == 0 || isValidId(data.addOnIds[0])) &&
+        (data.addOnTotal is int || data.addOnTotal is float) && data.addOnTotal >= 0 && data.addOnTotal <= 50000000 &&
+        (data.basePrice is int || data.basePrice is float) && data.basePrice >= 0 && data.basePrice <= 50000000 &&
+        (data.totalPrice is int || data.totalPrice is float) && data.totalPrice >= 0 && data.totalPrice <= 100000000 &&
+        (data.paidAmount is int || data.paidAmount is float) && data.paidAmount >= 0 && data.paidAmount <= data.totalPrice &&
+        data.paymentPlan in ['full', 'dp'] &&
+        data.paymentMethod in ['qris', 'bank_transfer', 'card', 'studio'] &&
+        data.paymentStatus in ['unpaid', 'dp_paid', 'paid'] &&
+        data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.source in ['customer_web', 'owner_panel'] &&
+        isValidString(data.notes, 0, 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'customerName', 'customerPhone',
+          'lastActivity', 'unreadForOwner', 'unreadForCustomer', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'customerName', 'customerPhone', 'bookingCode',
+          'lastActivity', 'unreadForOwner', 'unreadForCustomer', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidString(data.customerName, 2, 100) &&
+        isValidString(data.customerPhone, 6, 24) &&
+        (!('bookingCode' in data) || isValidString(data.bookingCode, 0, 24)) &&
+        isValidString(data.lastActivity, 1, 32) &&
+        data.unreadForOwner is int && data.unreadForOwner >= 0 && data.unreadForOwner <= 999 &&
+        data.unreadForCustomer is int && data.unreadForCustomer >= 0 && data.unreadForCustomer <= 999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['id', 'senderId', 'sender', 'text', 'timestampLabel', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'senderId', 'sender', 'text', 'timestampLabel', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.senderId) &&
+        data.sender in ['customer', 'studio'] &&
+        isValidString(data.text, 1, 1500) &&
+        isValidString(data.timestampLabel, 1, 24) &&
+        data.createdAt is timestamp;
+    }
+
+    // ---- Connectivity Health Probe ----
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // ---- Admin Registry ----
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (isAdmin() || request.auth.uid == adminId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // ---- Public Studio Profile & Hours (non-PII) ----
+    match /studio_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidStudioConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Public Services Catalog ----
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isAdmin() &&
+        isValidId(serviceId) &&
+        isValidStudioService(incoming()) &&
+        incoming().id == serviceId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // ---- Public Portfolio Gallery ----
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidGalleryItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidGalleryItem(incoming()) &&
+        incoming().id == itemId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // ---- Public Reviews ----
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(reviewId) &&
+        isValidCustomerReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(reviewId) &&
+        isValidCustomerReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // ---- Non-PII Slot Locks (prevents double-booking without leaking PII) ----
+    match /slot_locks/{slotLockId} {
+      allow get: if isValidSlotLockId(slotLockId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidSlotLockId(slotLockId) &&
+        isValidSlotLock(incoming()) &&
+        incoming().active == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.slotLockId == slotLockId;
+      allow update: if isAdmin() &&
+        isValidSlotLockId(slotLockId) &&
+        isValidSlotLock(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidSlotLockId(slotLockId) && (
+        isAdmin() ||
+        (
+          isVerified() &&
+          get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.userId == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.status == 'cancelled'
+        )
+      );
+    }
+
+    // ---- Customer Bookings (PII isolated to booking creator & verified owner/admin) ----
+    match /bookings/{bookingId} {
+      allow get: if isVerified() && isValidId(bookingId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        isAdmin() || resource.data.userId == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().id == bookingId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/slot_locks/$(incoming().slotLockId)) &&
+        getAfter(/databases/$(database)/documents/slot_locks/$(incoming().slotLockId)).data.bookingId == bookingId &&
+        getAfter(/databases/$(database)/documents/slot_locks/$(incoming().slotLockId)).data.date == incoming().date &&
+        getAfter(/databases/$(database)/documents/slot_locks/$(incoming().slotLockId)).data.timeSlot == incoming().timeSlot &&
+        (
+          (isAdmin() && incoming().source in ['customer_web', 'owner_panel']) ||
+          (
+            incoming().source == 'customer_web' &&
+            incoming().status == 'pending' &&
+            incoming().paymentStatus == 'unpaid' &&
+            incoming().paidAmount == 0
+          )
+        );
+      allow update: if isVerified() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().code == existing().code &&
+        incoming().source == existing().source &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    // ---- Chat Threads (PII isolated to thread owner & verified studio owner/admin) ----
+    match /chat_threads/{threadId} {
+      allow get: if isVerified() && isValidId(threadId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        isAdmin() || resource.data.userId == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        isValidId(threadId) &&
+        isValidChatThread(incoming()) &&
+        incoming().id == threadId &&
+        (isAdmin() || incoming().userId == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(threadId) &&
+        isValidChatThread(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastActivity', 'unreadForOwner', 'unreadForCustomer', 'bookingCode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(threadId);
+
+      // ---- Master-Gated Chat Messages Subcollection ----
+      match /messages/{messageId} {
+        allow get, list: if isVerified() && isValidId(threadId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/chat_threads/$(threadId)).data.userId == request.auth.uid
+        );
+        allow create: if isVerified() &&
+          isValidId(threadId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/chat_threads/$(threadId)) &&
+          (
+            (isAdmin() && incoming().sender in ['studio', 'customer']) ||
+            (
+              getAfter(/databases/$(database)/documents/chat_threads/$(threadId)).data.userId == request.auth.uid &&
+              incoming().sender == 'customer'
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

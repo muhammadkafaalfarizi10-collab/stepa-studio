@@ -1,0 +1,6 @@
+{
+  "name": "Stepa Studio",
+  "description": "Aplikasi pemesanan dan pengelolaan bisnis Stepa Studio (Senori, Tuban) — prewedding, maternity, birthday & keluarga, foto grup, self photo, dan pas foto.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

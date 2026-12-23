@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun admin/owner yang memiliki akses penuh ke panel operasional studio.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "StudioConfig": {
+      "title": "StudioConfig",
+      "description": "Profil publik, jam operasional, dan informasi rekening non-sensitif studio.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
+        "policy": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 240 },
+        "cityShort": { "type": "string", "maxLength": 80 },
+        "mapsUrl": { "type": "string", "maxLength": 500 },
+        "whatsappDisplay": { "type": "string", "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{8,15}$" },
+        "instagramHandle": { "type": "string", "maxLength": 60 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "tiktokHandle": { "type": "string", "maxLength": 60 },
+        "tiktokUrl": { "type": "string", "maxLength": 300 },
+        "dpPercent": { "type": "integer" },
+        "bankInfo": { "type": "string", "maxLength": 100 },
+        "bankAccountNumber": { "type": "string", "maxLength": 80 },
+        "bankAccountHolder": { "type": "string", "maxLength": 80 },
+        "bookingNote": { "type": "string", "maxLength": 400 },
+        "operatingHours": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "policy", "address", "whatsappDisplay", "whatsappNumber", "dpPercent", "operatingHours", "updatedAt"]
+    },
+    "StudioService": {
+      "title": "StudioService",
+      "description": "Paket layanan pemotretan Stepa Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "durationHours": { "type": "number" },
+        "price": { "type": "number" },
+        "capacity": { "type": "string", "maxLength": 60 },
+        "includes": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "accentLabel": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "description", "durationHours", "price", "capacity", "includes", "imageUrl", "active", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Foto portofolio studio yang dapat dilihat pelanggan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 60 },
+        "serviceId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caption": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "sourceLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "serviceId", "caption", "imageUrl", "createdAt"]
+    },
+    "CustomerReview": {
+      "title": "CustomerReview",
+      "description": "Ulasan pelanggan dan balasan resmi Stepa Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "maxLength": 80 },
+        "serviceName": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "reply": { "type": "string", "maxLength": 600 },
+        "replyDate": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "enum": ["Google Maps", "Studio"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "customerName", "role", "serviceName", "rating", "comment", "date", "createdAt"]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Kunci slot tanggal dan jam non-PII untuk mencegah double-booking.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "timeSlot": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "timeSlot", "bookingId", "active", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Data reservasi sesi foto pelanggan (mengandung PII, hanya dapat diakses oleh pemilik akun pemesan dan owner).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slotLockId": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}$" },
+        "code": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "customerName": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "timeSlot": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+        "durationHours": { "type": "number" },
+        "guests": { "type": "integer" },
+        "addOnIds": { "type": "array" },
+        "addOnTotal": { "type": "number" },
+        "basePrice": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "paymentPlan": { "type": "string", "enum": ["full", "dp"] },
+        "paymentMethod": { "type": "string", "enum": ["qris", "bank_transfer", "card", "studio"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "dp_paid", "paid"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "source": { "type": "string", "enum": ["customer_web", "owner_panel"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "slotLockId",
+        "code",
+        "serviceId",
+        "serviceName",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "date",
+        "timeSlot",
+        "durationHours",
+        "guests",
+        "addOnIds",
+        "addOnTotal",
+        "basePrice",
+        "totalPrice",
+        "paidAmount",
+        "paymentPlan",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "source",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Utas obrolan antara pelanggan tertentu dan Stepa Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "bookingCode": { "type": "string", "maxLength": 24 },
+        "lastActivity": { "type": "string", "maxLength": 32 },
+        "unreadForOwner": { "type": "integer" },
+        "unreadForCustomer": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "customerName",
+        "customerPhone",
+        "lastActivity",
+        "unreadForOwner",
+        "unreadForCustomer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageItem": {
+      "title": "ChatMessageItem",
+      "description": "Pesan individual di dalam subkoleksi obrolan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["customer", "studio"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "timestampLabel": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderId", "sender", "text", "timestampLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Daftar UID admin/owner tambahan yang diverifikasi."
+    },
+    "/studio_config/{configId}": {
+      "schema": { "$ref": "#/entities/StudioConfig" },
+      "description": "Konfigurasi publik studio pada dokumen public."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/StudioService" },
+      "description": "Daftar paket layanan pemotretan aktif dan tarif resmi."
+    },
+    "/gallery/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Katalog portofolio foto studio."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CustomerReview" },
+      "description": "Daftar ulasan pelanggan serta balasan studio."
+    },
+    "/slot_locks/{slotLockId}": {
+      "schema": { "$ref": "#/entities/SlotLock" },
+      "description": "Kunci jadwal non-PII per tanggal dan jam untuk mencegah bentrok."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Reservasi pelanggan; berisi PII sehingga hanya dapat dibaca oleh pemilik booking dan owner."
+    },
+    "/chat_threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Utas obrolan pelanggan dengan owner studio."
+    },
+    "/chat_threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageItem" },
+      "description": "Pesan obrolan individual di bawah chat_threads/{threadId}."
+    }
+  }
+}
